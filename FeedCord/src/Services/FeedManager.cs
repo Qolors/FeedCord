@@ -61,7 +61,7 @@ namespace FeedCord.Services
             return allNewPosts.ToList();
         }
         
-        public async Task<List<Post>> CheckForLastPostsAsync(int maxPostCount)
+        public async Task<List<Post>> CheckForLastPostsAsync(int maxPostCount, DateTime? onwardDate)
         {
             ConcurrentBag<Post> allNewPosts = new();
 
@@ -70,7 +70,9 @@ namespace FeedCord.Services
 
             await Task.WhenAll(tasks);
             
-            var filteredPosts = allNewPosts.OrderByDescending(p => p.PublishDate).Take(maxPostCount).ToList();
+            var filteredPosts = allNewPosts
+                .Where(p => !onwardDate.HasValue || p.PublishDate > onwardDate.Value)
+                .OrderByDescending(p => p.PublishDate).Take(maxPostCount).ToList();
 
             _logAggregator.SetNewPostCount(filteredPosts.Count);
             
