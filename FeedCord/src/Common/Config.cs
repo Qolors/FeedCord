@@ -40,5 +40,6 @@ namespace FeedCord.Common
         public Dictionary<string, string[]>? Pings { get; set; }
         public int ConcurrentRequests { get; set; } = 5;
         public int InitialFetchCount { get; set; } = 0;
+        public DateTime? OnwardDate { get; set; }
     }
 }
