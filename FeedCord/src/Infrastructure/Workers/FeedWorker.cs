@@ -17,6 +17,7 @@ namespace FeedCord.Infrastructure.Workers
         private readonly bool _persistent;
         private readonly string _id;
         private readonly int _delayTime;
+        private readonly int _initialFetchCount;
         private bool _isInitialized;
         
 
@@ -36,6 +37,7 @@ namespace FeedCord.Infrastructure.Workers
             _id = config.Id;
             _isInitialized = false;
             _persistent = config.PersistenceOnShutdown;
+            _initialFetchCount = config.InitialFetchCount;
             _logAggregator = logAggregator;
 
             logger.LogInformation("{id} Created with check interval {Interval} minutes",
@@ -73,14 +75,18 @@ namespace FeedCord.Infrastructure.Workers
 
         private async Task RunRoutineBackgroundProcessAsync()
         {
+            var posts = new List<Post>();
+            
             if (!_isInitialized)
             {
                 _logger.LogInformation("{id}: Initializing Url Checks..", _id);
                 await _feedManager.InitializeUrlsAsync();
                 _isInitialized = true;
+                if (_initialFetchCount != 0 ) posts = await _feedManager.CheckForLastPostsAsync(_initialFetchCount);
             }
 
-            var posts = await _feedManager.CheckForNewPostsAsync();
+            var newPosts = await _feedManager.CheckForNewPostsAsync();
+            posts.AddRange(newPosts);
 
             if (posts.Count > 0)
             {
