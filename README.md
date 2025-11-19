@@ -53,6 +53,8 @@ Provided below is a quick guide to get up and running.
       "Color": 8411391,
       "DescriptionLimit": 250,
       "MarkdownFormat": false,
+      "InitialFetchCount": 20,
+      "OnwardDate": "2025-11-01T00:00:00",
       "PersistenceOnShutdown": true
     }
   ],
