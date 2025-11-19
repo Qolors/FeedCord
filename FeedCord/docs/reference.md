@@ -243,6 +243,70 @@ Luckily you can simply do this to do a filter for all feeds - set `Url` equal to
 }
 ```
 
+### Initial Fetch Configuration
+
+When setting up a new feed, you might want to backfill recent posts instead of starting from scratch. The `InitialFetchCount` and `OnwardDate` properties allow you to control this behavior.
+
+**InitialFetchCount**: Specifies how many of the most recent posts to fetch when the feed worker first initializes. By default, this is set to 0, meaning no initial fetch occurs and the feed will only post new items going forward.
+
+**OnwardDate**: An optional date filter that works in conjunction with `InitialFetchCount`. When specified, only posts published on or after this date will be included in the initial fetch.
+
+Here's an example of backfilling the last 10 posts:
+
+```
+{
+	"Instances": [
+		{
+			"Id": "Tech News",
+			"YoutubeUrls": [
+				""
+			],
+			"RssUrls": [
+				"https://example.com/feed.rss"
+			],
+			"DiscordWebhookUrl": "https://discord.com/api/webhooks/...",
+			"RssCheckIntervalMinutes": 15,
+			"Color": 8411391,
+			"DescriptionLimit": 500,
+			"Forum": true,
+			"MarkdownFormat": false,
+			"PersistenceOnShutdown": true,
+			"InitialFetchCount": 10
+		}
+	],
+	"ConcurrentRequests": 40
+}
+```
+
+Here's an example combining both properties to fetch recent posts from a specific date onwards:
+
+```
+{
+	"Instances": [
+		{
+			"Id": "Tech News",
+			"YoutubeUrls": [
+				""
+			],
+			"RssUrls": [
+				"https://example.com/feed.rss"
+			],
+			"DiscordWebhookUrl": "https://discord.com/api/webhooks/...",
+			"RssCheckIntervalMinutes": 15,
+			"Color": 8411391,
+			"DescriptionLimit": 500,
+			"Forum": true,
+			"MarkdownFormat": false,
+			"PersistenceOnShutdown": true,
+			"InitialFetchCount": 20,
+			"OnwardDate": "2025-11-01T00:00:00"
+		}
+	],
+	"ConcurrentRequests": 40
+}
+```
+
+In this example, FeedCord will fetch up to 20 of the most recent posts, but only include those published on or after November 1st, 2025.
 
 ---
 
@@ -274,6 +338,8 @@ Luckily you can simply do this to do a filter for all feeds - set `Url` equal to
 - **ConcurrentRequests**: How many requests FeedCord can have going at once.
 - **ConcurrentRequests (Inside Instance)**: How many requests the instance itself can have going at once.
 - **PostFilters**: A collection of phrases/words that are used to filter out RSS Items (filters the Title & Content)
+- **InitialFetchCount**: The number of most recent posts to fetch when the feed worker initializes. Default is 0 (no initial fetch). Useful for backfilling posts when starting a new feed.
+- **OnwardDate**: An optional date filter that works with InitialFetchCount. Only posts published on or after this date will be fetched during initial fetch. Format: ISO 8601 date string (e.g., "2025-11-19T00:00:00").
 
 ---
 
