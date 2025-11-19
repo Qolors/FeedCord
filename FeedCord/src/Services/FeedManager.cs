@@ -185,7 +185,7 @@ namespace FeedCord.Services
 
             return false;
         }
-        private async Task CheckSingleFeedAsync(string url, FeedState feedState, ConcurrentBag<Post> newPosts, int trim)
+        private async Task CheckSingleFeedAsync(string url, FeedState feedState, ConcurrentBag<Post> newPosts, int trim, bool filterByLastPublishedDate = true)
         {
             List<Post?> posts;
 
@@ -207,28 +207,53 @@ namespace FeedCord.Services
                 _instancedConcurrentRequests.Release();
             }
 
-            var freshlyFetched = posts.Where(p => p?.PublishDate > feedState.LastPublishDate).ToList();
-
-            if (freshlyFetched.Any())
+            var fetchedPosts = posts;
+            if (filterByLastPublishedDate)
             {
-                feedState.LastPublishDate = freshlyFetched.Max(p => p!.PublishDate);
-                feedState.ErrorCount = 0;
+                fetchedPosts = fetchedPosts.Where(p => p?.PublishDate > feedState.LastPublishDate).ToList();
+            }
 
-                foreach (var post in freshlyFetched)
+            if (fetchedPosts.Count == 0)
+            {
+                _logAggregator.AddLatestUrlPost(url, posts.OrderByDescending(p => p?.PublishDate).FirstOrDefault());
+                return;
+            }
+
+            feedState.LastPublishDate = fetchedPosts.Max(p => p!.PublishDate);
+            feedState.ErrorCount = 0;
+
+            foreach (var post in fetchedPosts)
+            {
+                if (post is null)
                 {
-                    if (post is null)
-                    {
-                        _logger.LogWarning("Failed to parse a post from {Url}", url);
-                        continue;
-                    }
+                    _logger.LogWarning("Failed to parse a post from {Url}", url);
+                    continue;
+                }
 
-                    //TODO --> Implement Filter checking in to a helper/service & remove from FeedManager
-                    if (_hasFilterEnabled && _config.PostFilters != null)
+                //TODO --> Implement Filter checking in to a helper/service & remove from FeedManager
+                if (_hasFilterEnabled && _config.PostFilters != null)
+                {
+                    var filter = _config.PostFilters.FirstOrDefault(wf => wf.Url == url);
+                    if (filter != null)
                     {
-                        var filter = _config.PostFilters.FirstOrDefault(wf => wf.Url == url);
-                        if (filter != null)
+                        var filterFound = FilterConfigs.GetFilterSuccess(post, filter.Filters.ToArray());
+
+                        if (filterFound)
                         {
-                            var filterFound = FilterConfigs.GetFilterSuccess(post, filter.Filters.ToArray());
+                            newPosts.Add(post);
+                        }
+                        else
+                        {
+                            _logger.LogInformation(
+                                "A new post was omitted because it does not comply to the set filter: {Url}", url);
+                        }
+                    }
+                    else if (_hasAllFilter)
+                    {
+                        var allFilter = _config.PostFilters.FirstOrDefault(wf => wf.Url == "all");
+                        if (allFilter != null)
+                        {
+                            var filterFound = FilterConfigs.GetFilterSuccess(post, allFilter.Filters.ToArray());
 
                             if (filterFound)
                             {
@@ -240,34 +265,12 @@ namespace FeedCord.Services
                                     "A new post was omitted because it does not comply to the set filter: {Url}", url);
                             }
                         }
-                        else if (_hasAllFilter)
-                        {
-                            var allFilter = _config.PostFilters.FirstOrDefault(wf => wf.Url == "all");
-                            if (allFilter != null)
-                            {
-                                var filterFound = FilterConfigs.GetFilterSuccess(post, allFilter.Filters.ToArray());
-
-                                if (filterFound)
-                                {
-                                    newPosts.Add(post);
-                                }
-                                else
-                                {
-                                    _logger.LogInformation(
-                                        "A new post was omitted because it does not comply to the set filter: {Url}", url);
-                                }
-                            }
-                        }
-                    }
-                    else
-                    {
-                        newPosts.Add(post);
                     }
                 }
-            }
-            else
-            {
-                _logAggregator.AddLatestUrlPost(url, posts.OrderByDescending(p => p?.PublishDate).FirstOrDefault());
+                else
+                {
+                    newPosts.Add(post);
+                }
             }
 
         }
