@@ -1,4 +1,5 @@
-﻿using FeedCord.Common;
+﻿using System.Runtime.InteropServices;
+using FeedCord.Common;
 using FeedCord.Core.Interfaces;
 using FeedCord.Services.Interfaces;
 using Microsoft.Extensions.Hosting;
@@ -18,6 +19,7 @@ namespace FeedCord.Infrastructure.Workers
         private readonly string _id;
         private readonly int _delayTime;
         private readonly int _initialFetchCount;
+        private readonly DateTime? _onwardDate;
         private bool _isInitialized;
         
 
@@ -38,6 +40,7 @@ namespace FeedCord.Infrastructure.Workers
             _isInitialized = false;
             _persistent = config.PersistenceOnShutdown;
             _initialFetchCount = config.InitialFetchCount;
+            _onwardDate = config.OnwardDate;
             _logAggregator = logAggregator;
 
             logger.LogInformation("{id} Created with check interval {Interval} minutes",
@@ -82,7 +85,11 @@ namespace FeedCord.Infrastructure.Workers
                 _logger.LogInformation("{id}: Initializing Url Checks..", _id);
                 await _feedManager.InitializeUrlsAsync();
                 _isInitialized = true;
-                if (_initialFetchCount != 0 ) posts = await _feedManager.CheckForLastPostsAsync(_initialFetchCount);
+                if (_initialFetchCount != 0)
+                {
+                    _logger.LogInformation("{Id}: Starting Initial Fetch Count {FetchCount}", _id, _initialFetchCount);
+                    posts = await _feedManager.CheckForLastPostsAsync(_initialFetchCount, _onwardDate);
+                }
             }
 
             var newPosts = await _feedManager.CheckForNewPostsAsync();
