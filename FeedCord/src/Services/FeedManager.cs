@@ -60,6 +60,22 @@ namespace FeedCord.Services
 
             return allNewPosts.ToList();
         }
+        
+        public async Task<List<Post>> CheckForLastPostsAsync(int maxPostCount)
+        {
+            ConcurrentBag<Post> allNewPosts = new();
+
+            var tasks = _feedStates.Select(async (feed) =>
+                await CheckSingleFeedAsync(feed.Key, feed.Value, allNewPosts, _config.DescriptionLimit, false));
+
+            await Task.WhenAll(tasks);
+            
+            var filteredPosts = allNewPosts.OrderByDescending(p => p.PublishDate).Take(maxPostCount).ToList();
+
+            _logAggregator.SetNewPostCount(filteredPosts.Count);
+            
+            return filteredPosts.ToList();
+        }
         public async Task InitializeUrlsAsync()
         {
             var id = _config.Id;
